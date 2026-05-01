@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmpathAI — Emotionally Intelligent Chatbot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0b0f;
+      --surface: #111318;
+      --surface2: #181b22;
+      --border: #1e2230;
+      --accent: #6c63ff;
+      --accent2: #ff6b9d;
+      --text: #e8eaf0;
+      --text-muted: #5a6070;
+      --joy: #ffd166;
+      --sadness: #74b3ce;
+      --anger: #ef5350;
+      --fear: #ab47bc;
+      --surprise: #ff9800;
+      --disgust: #66bb6a;
+      --neutral: #78909c;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* ── NOISE TEXTURE ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: 100vh;
+      position: relative; z-index: 1;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .logo {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .logo-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-top: 4px;
+    }
+
+    .sidebar-section {
+      padding: 20px 24px 12px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+    }
+
+    /* ── EMOTION TRACKER ── */
+    .emotion-tracker {
+      padding: 0 16px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .emotion-bar-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .emotion-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .emotion-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      width: 64px;
+      text-transform: capitalize;
+    }
+
+    .emotion-fill-bg {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .emotion-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    .emotion-pct {
+      font-size: 10px;
+      color: var(--text-muted);
+      width: 32px;
+      text-align: right;
+    }
+
+    /* ── CURRENT EMOTION CARD ── */
+    .current-emotion {
+      margin: 0 16px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .current-emotion-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .current-emotion-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      transition: all 0.4s ease;
+    }
+
+    .current-confidence {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .confidence-bar {
+      margin-top: 8px;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: width 0.5s ease, background 0.4s ease;
+    }
+
+    /* ── CLEAR BUTTON ── */
+    .sidebar-footer {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-clear {
+      width: 100%;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+
+    .btn-clear:hover {
+      border-color: var(--accent2);
+      color: var(--accent2);
+    }
+
+    /* ── MAIN CHAT AREA ── */
+    .chat-area {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .chat-header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #4caf50;
+      box-shadow: 0 0 8px #4caf5066;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .chat-header-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .chat-header-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    /* ── MESSAGES ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      scroll-behavior: smooth;
+    }
+
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .message {
+      display: flex;
+      flex-direction: column;
+      max-width: 70%;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { align-self: flex-end; align-items: flex-end; }
+    .message.bot { align-self: flex-start; align-items: flex-start; }
+
+    .message-bubble {
+      padding: 14px 18px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .message.user .message-bubble {
+      background: linear-gradient(135deg, var(--accent), #8b83ff);
+      color: #fff;
+      border-radius: 16px 16px 4px 16px;
+    }
+
+    .message.bot .message-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 16px 16px 16px 4px;
+    }
+
+    .message-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .emotion-tag {
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      text-transform: capitalize;
+      font-weight: 500;
+    }
+
+    .typing-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 18px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 16px 16px 16px 4px;
+      align-self: flex-start;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .typing-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: typing 1.2s infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ── WELCOME ── */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 16px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .welcome-icon {
+      font-size: 56px;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .welcome-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .welcome-desc {
+      font-size: 13px;
+      max-width: 340px;
+      line-height: 1.6;
+    }
+
+    .welcome-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .welcome-chip {
+      padding: 8px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: var(--text-muted);
+    }
+
+    .welcome-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* ── INPUT AREA ── */
+    .input-area {
+      padding: 20px 28px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      transition: border-color 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: var(--accent);
+    }
+
+    #userInput {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 13.5px;
+      resize: none;
+      min-height: 22px;
+      max-height: 120px;
+      line-height: 1.5;
+    }
+
+    #userInput::placeholder { color: var(--text-muted); }
+
+    .send-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #8b83ff);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .send-btn:hover { opacity: 0.85; }
+    .send-btn:active { transform: scale(0.95); }
+    .send-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .send-btn svg { width: 16px; height: 16px; fill: white; }
+
+    .input-hint {
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── EMOTION COLORS ── */
+    .ec-joy      { color: var(--joy); }
+    .ec-sadness  { color: var(--sadness); }
+    .ec-anger    { color: var(--anger); }
+    .ec-fear     { color: var(--fear); }
+    .ec-surprise { color: var(--surprise); }
+    .ec-disgust  { color: var(--disgust); }
+    .ec-neutral  { color: var(--neutral); }
+
+    .eb-joy      { background: var(--joy); }
+    .eb-sadness  { background: var(--sadness); }
+    .eb-anger    { background: var(--anger); }
+    .eb-fear     { background: var(--fear); }
+    .eb-surprise { background: var(--surprise); }
+    .eb-disgust  { background: var(--disgust); }
+    .eb-neutral  { background: var(--neutral); }
+
+    .et-joy      { background: #ffd16622; color: var(--joy); }
+    .et-sadness  { background: #74b3ce22; color: var(--sadness); }
+    .et-anger    { background: #ef535022; color: var(--anger); }
+    .et-fear     { background: #ab47bc22; color: var(--fear); }
+    .et-surprise { background: #ff980022; color: var(--surprise); }
+    .et-disgust  { background: #66bb6a22; color: var(--disgust); }
+    .et-neutral  { background: #78909c22; color: var(--neutral); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">EmpathAI</div>
+      <div class="logo-sub">Emotionally Intelligent Chatbot</div>
+    </div>
+
+    <div class="sidebar-section">Detected Emotion</div>
+    <div class="current-emotion">
+      <div class="current-emotion-label">Right now you seem</div>
+      <div class="current-emotion-name ec-neutral" id="currentEmotionName">—</div>
+      <div class="current-confidence" id="currentConfidence">Waiting for input...</div>
+      <div class="confidence-bar">
+        <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Session Emotions</div>
+    <div class="emotion-tracker" id="emotionTracker">
+      <div style="font-size:11px; color:var(--text-muted); padding: 4px 8px;">No data yet.</div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn-clear" onclick="clearChat()">⟳ Clear Session</button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="chat-area">
+    <div class="chat-header">
+      <div class="status-dot"></div>
+      <div class="chat-header-text">Emotional Support Chat</div>
+      <div class="chat-header-sub" id="msgCount">0 messages</div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🧠</div>
+        <div class="welcome-title">Hello, I'm EmpathAI</div>
+        <div class="welcome-desc">I can sense your emotions and respond with genuine empathy. Share what's on your mind.</div>
+        <div class="welcome-chips">
+          <div class="welcome-chip" onclick="quickSend(this)">I'm feeling really overwhelmed lately</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I just got some amazing news!</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I'm so angry right now</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I'm scared about the future</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrapper">
+        <textarea id="userInput" placeholder="Tell me how you're feeling..." rows="1"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+      <div class="input-hint">Press Enter to send · Shift+Enter for new line</div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const EMOTION_EMOJIS = {
+    joy: '😊', sadness: '😢', anger: '😡',
+    fear: '😨', surprise: '😮', disgust: '🤢', neutral: '😐'
+  };
+
+  let msgCount = 0;
+  let sessionStats = {};
+
+  const messagesEl = document.getElementById('messages');
+  const inputEl = document.getElementById('userInput');
+  const sendBtn = document.getElementById('sendBtn');
+
+  // ── Auto-resize textarea ──
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  });
+
+  // ── Enter to send ──
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  function quickSend(el) {
+    inputEl.value = el.textContent;
+    sendMessage();
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || sendBtn.disabled) return;
+
+    // Remove welcome screen
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    // Show user message
+    appendMessage('user', text, null, null);
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+
+    // Show typing indicator
+    const typing = showTyping();
+    sendBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+
+      const data = await res.json();
+      typing.remove();
+
+      appendMessage('bot', data.response, data.emotion, data.confidence);
+      updateSidebar(data.emotion, data.confidence, data.all_scores);
+
+    } catch (err) {
+      typing.remove();
+      appendMessage('bot', '⚠️ Could not connect to the chatbot server.\n\nMake sure app.py is running:\n  python app.py', null, null);
+    }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  function appendMessage(role, text, emotion, confidence) {
+    msgCount++;
+    document.getElementById('msgCount').textContent = `${msgCount} message${msgCount !== 1 ? 's' : ''}`;
+
+    const el = document.createElement('div');
+    el.className = `message ${role}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'message-bubble';
+    bubble.textContent = text;
+    el.appendChild(bubble);
+
+    if (role === 'user' && emotion) {
+      const meta = document.createElement('div');
+      meta.className = 'message-meta';
+
+      const tag = document.createElement('span');
+      tag.className = `emotion-tag et-${emotion}`;
+      tag.textContent = `${EMOTION_EMOJIS[emotion] || '🎭'} ${emotion} · ${(confidence * 100).toFixed(0)}%`;
+      meta.appendChild(tag);
+      el.appendChild(meta);
+    }
+
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showTyping() {
+    const el = document.createElement('div');
+    el.className = 'typing-indicator';
+    el.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return el;
+  }
+
+  function updateSidebar(emotion, confidence, allScores) {
+    // Update current emotion
+    const nameEl = document.getElementById('currentEmotionName');
+    const confEl = document.getElementById('currentConfidence');
+    const fillEl = document.getElementById('confidenceFill');
+
+    nameEl.className = `current-emotion-name ec-${emotion}`;
+    nameEl.textContent = `${EMOTION_EMOJIS[emotion]} ${emotion.charAt(0).toUpperCase() + emotion.slice(1)}`;
+    confEl.textContent = `${(confidence * 100).toFixed(1)}% confidence`;
+    fillEl.style.width = (confidence * 100) + '%';
+    fillEl.className = `confidence-fill eb-${emotion}`;
+
+    // Update session stats
+    sessionStats[emotion] = (sessionStats[emotion] || 0) + 1;
+
+    // Render bars
+    const tracker = document.getElementById('emotionTracker');
+    const total = Object.values(sessionStats).reduce((a, b) => a + b, 0);
+
+    tracker.innerHTML = Object.entries(sessionStats)
+      .sort((a, b) => b[1] - a[1])
+      .map(([em, count]) => {
+        const pct = ((count / total) * 100).toFixed(0);
+        return `
+          <div class="emotion-bar-item">
+            <div class="emotion-dot eb-${em}"></div>
+            <div class="emotion-label">${em}</div>
+            <div class="emotion-fill-bg">
+              <div class="emotion-fill eb-${em}" style="width:${pct}%"></div>
+            </div>
+            <div class="emotion-pct">${pct}%</div>
+          </div>
+        `;
+      }).join('');
+  }
+
+  async function clearChat() {
+    try { await fetch('/api/clear', { method: 'POST' }); } catch {}
+
+    messagesEl.innerHTML = `
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🧠</div>
+        <div class="welcome-title">Hello, I'm EmpathAI</div>
+        <div class="welcome-desc">I can sense your emotions and respond with genuine empathy. Share what's on your mind.</div>
+        <div class="welcome-chips">
+          <div class="welcome-chip" onclick="quickSend(this)">I'm feeling really overwhelmed lately</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I just got some amazing news!</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I'm so angry right now</div>
+          <div class="welcome-chip" onclick="quickSend(this)">I'm scared about the future</div>
+        </div>
+      </div>`;
+
+    sessionStats = {};
+    msgCount = 0;
+    document.getElementById('msgCount').textContent = '0 messages';
+    document.getElementById('currentEmotionName').textContent = '—';
+    document.getElementById('currentEmotionName').className = 'current-emotion-name ec-neutral';
+    document.getElementById('currentConfidence').textContent = 'Waiting for input...';
+    document.getElementById('confidenceFill').style.width = '0%';
+    document.getElementById('emotionTracker').innerHTML = '<div style="font-size:11px; color:var(--text-muted); padding: 4px 8px;">No data yet.</div>';
+  }
+</script>
+</body>
+</html>
